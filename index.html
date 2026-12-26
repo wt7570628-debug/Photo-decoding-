@@ -1,641 +1,424 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>StegoVault — Encrypted Image Steganography</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-    <style>
-        /* =========================================================================
-           DESIGN TOKENS & RESET
-           ========================================================================= */
-        :root {
-            --bg-obsidian: #090d16;
-            --bg-midnight: #0f172a;
-            --glass-bg: rgba(15, 23, 42, 0.68);
-            --glass-elevated: rgba(30, 41, 59, 0.65);
-            --glass-input: rgba(9, 13, 22, 0.72);
-            --border-glass: rgba(148, 163, 184, 0.14);
-            --border-glow: rgba(99, 102, 241, 0.55);
-            --text-primary: #f8fafc;
-            --text-secondary: #94a3b8;
-            --text-muted: #64748b;
-            --accent: #6366f1;
-            --accent-2: #8b5cf6;
-            --cyan: #06b6d4;
-            --success: #10b981;
-            --warning: #f59e0b;
-            --danger: #f43f5e;
-            --radius-xl: 22px;
-            --radius-lg: 16px;
-            --radius-md: 12px;
-            --radius-sm: 10px;
-            --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-            --smooth: cubic-bezier(0.22, 1, 0.36, 1);
-        }
-
-        *, *::before, *::after {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        html, body {
-            min-height: 100%;
-            background: linear-gradient(160deg, var(--bg-obsidian) 0%, var(--bg-midnight) 100%);
-            color: var(--text-primary);
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            line-height: 1.5;
-            -webkit-font-smoothing: antialiased;
-            overflow-x: hidden;
-        }
-
-        /* =========================================================================
-           AMBIENT BACKGROUND ORBS
-           ========================================================================= */
-        .ambient-bg {
-            position: fixed;
-            inset: 0;
-            z-index: 0;
-            overflow: hidden;
-            pointer-events: none;
-        }
-
-        .orb {
-            position: absolute;
-            border-radius: 50%;
-            filter: blur(85px);
-            opacity: 0.34;
-            animation: floatOrb 16s ease-in-out infinite alternate;
-        }
-
-        .orb-1 {
-            width: 320px;
-            height: 320px;
-            background: radial-gradient(circle, #6366f1 0%, transparent 70%);
-            top: -90px;
-            left: -80px;
-        }
-
-        .orb-2 {
-            width: 300px;
-            height: 300px;
-            background: radial-gradient(circle, #06b6d4 0%, transparent 70%);
-            bottom: -70px;
-            right: -70px;
-            animation-delay: -5s;
-        }
-
-        .orb-3 {
-            width: 240px;
-            height: 240px;
-            background: radial-gradient(circle, #8b5cf6 0%, transparent 70%);
-            top: 42%;
-            left: 55%;
-            opacity: 0.22;
-            animation-delay: -10s;
-        }
-
-        @keyframes floatOrb {
-            0% { transform: translate(0, 0) scale(1); }
-            100% { transform: translate(28px, -24px) scale(1.12); }
-        }
-
-        /* =========================================================================
-           LAYOUT SHELL & HEADER
-           ========================================================================= */
-        .app-shell {
-            position: relative;
-            z-index: 1;
-            width: 100%;
-            max-width: 480px;
-            margin: 0 auto;
-            padding: 24px 16px 56px;
-        }
-
-        .header {
-            text-align: center;
-            margin-bottom: 24px;
-        }
-
-        .brand-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            margin-bottom: 8px;
-        }
-
-        .brand-logo {
-            width: 38px;
-            height: 38px;
-            border-radius: 12px;
-            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 55%, #06b6d4 100%);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            color: #ffffff;
-            box-shadow: 0 8px 24px rgba(99, 102, 241, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.35);
-        }
-
-        .header h1 {
-            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-            font-size: 1.65rem;
-            font-weight: 800;
-            letter-spacing: -0.03em;
-            background: linear-gradient(135deg, #ffffff 30%, #c7d2fe 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .header p {
-            font-size: 0.88rem;
-            color: var(--text-secondary);
-            letter-spacing: 0.01em;
-        }
-
-        /* =========================================================================
-           SEGMENTED PILL TAB SWITCHER (SLIDING INDICATOR)
-           ========================================================================= */
-        .tab-bar {
-            position: relative;
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            background: rgba(15, 23, 42, 0.78);
-            border: 1px solid var(--border-glass);
-            border-radius: 999px;
-            padding: 5px;
-            margin-bottom: 20px;
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
-        }
-
-        .tab-slider {
-            position: absolute;
-            top: 5px;
-            left: 5px;
-            width: calc(50% - 5px);
-            height: calc(100% - 10px);
-            border-radius: 999px;
-            background: linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);
-            box-shadow: 0 6px 18px rgba(99, 102, 241, 0.42);
-            transition: transform 0.36s var(--spring);
-            z-index: 0;
-        }
-
-        .tab-bar[data-active="decode"] .tab-slider {
-            transform: translateX(100%);
-        }
-
-        .tab-btn {
-            position: relative;
-            z-index: 1;
-            appearance: none;
-            border: none;
-            background: transparent;
-            color: var(--text-secondary);
-            font-family: inherit;
-            font-size: 0.93rem;
-            font-weight: 600;
-            padding: 11px 16px;
-            border-radius: 999px;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            transition: color 0.25s ease;
-        }
-
-        .tab-btn.active {
-            color: #ffffff;
-        }
-
-        /* =========================================================================
-           GLASSMORPHIC CARDS & STEPS
-           ========================================================================= */
-        .glass-card {
-            background: var(--glass-bg);
-            border: 1px solid var(--border-glass);
-            border-radius: var(--radius-xl);
-            padding: 20px;
-            margin-bottom: 16px;
-            backdrop-filter: blur(22px);
-            -webkit-backdrop-filter: blur(22px);
-            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-        }
-
-        .step-block {
-            margin-bottom: 20px;
-        }
-
-        .step-block:last-child {
-            margin-bottom: 0;
-        }
-
-        .step-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 10px;
-            gap: 8px;
-        }
-
-        .step-label {
-            font-size: 0.84rem;
-            font-weight: 600;
-            color: var(--text-primary);
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .step-badge {
-            width: 22px;
-            height: 22px;
-            border-radius: 999px;
-            background: rgba(99, 102, 241, 0.18);
-            border: 1px solid rgba(99, 102, 241, 0.35);
-            color: #a5b4fc;
-            font-size: 0.74rem;
-            font-weight: 700;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .meta-pill {
-            font-size: 0.74rem;
-            font-weight: 600;
-            color: var(--text-muted);
-        }
-
-        /* =========================================================================
-           UPLOAD DROPZONE (RELIABLE LABEL-LINKED FILE INPUT)
-           ========================================================================= */
-        .sr-file-input {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            padding: 0;
-            margin: -1px;
-            overflow: hidden;
-            clip: rect(0, 0, 0, 0);
-            white-space: nowrap;
-            border: 0;
-        }
-
-        .dropzone-label {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            border: 1.5px dashed rgba(148, 163, 184, 0.28);
-            border-radius: var(--radius-lg);
-            background: var(--glass-input);
-            padding: 28px 16px;
-            cursor: pointer;
-            transition: border-color 0.25s ease, background-color 0.25s ease, transform 0.2s ease, box-shadow 0.25s ease;
-        }
-
-        .dropzone-label:hover,
-        .dropzone-label.dragover {
-            border-color: var(--accent);
-            background: rgba(99, 102, 241, 0.08);
-            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.12);
-        }
-
-        .dropzone-label:active {
-            transform: scale(0.985);
-        }
-
-        .dropzone-icon {
-            width: 48px;
-            height: 48px;
-            border-radius: 14px;
-            background: linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(6, 182, 212, 0.14));
-            border: 1px solid rgba(99, 102, 241, 0.28);
-            color: #a5b4fc;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-bottom: 12px;
-        }
-
-        .dropzone-title {
-            font-size: 0.95rem;
-            font-weight: 600;
-            color: var(--text-primary);
-            margin-bottom: 4px;
-        }
-
-        .dropzone-sub {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-        }
-
-        .sample-row {
-            margin-top: 10px;
-            display: flex;
-            justify-content: center;
-        }
-
-        .btn-ghost-link {
-            appearance: none;
-            border: 1px solid rgba(99, 102, 241, 0.24);
-            background: rgba(99, 102, 241, 0.09);
-            color: #c7d2fe;
-            font-family: inherit;
-            font-size: 0.8rem;
-            font-weight: 600;
-            padding: 7px 14px;
-            border-radius: 999px;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            transition: all 0.2s ease;
-        }
-
-        .btn-ghost-link:hover {
-            background: rgba(99, 102, 241, 0.18);
-            border-color: rgba(99, 102, 241, 0.45);
-        }
-
-        .btn-ghost-link:active {
-            transform: scale(0.95);
-        }
-
-        /* =========================================================================
-           IMAGE PREVIEW & SCANNING OVERLAY
-           ========================================================================= */
-        .preview-card {
-            background: var(--glass-input);
-            border: 1px solid var(--border-glass);
-            border-radius: var(--radius-lg);
-            padding: 12px;
-        }
-
-        .preview-frame {
-            position: relative;
-            background: #050811;
-            border-radius: var(--radius-md);
-            overflow: hidden;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 150px;
-            margin-bottom: 10px;
-        }
-
-        .preview-frame img {
-            max-width: 100%;
-            max-height: 230px;
-            display: block;
-            object-fit: contain;
-        }
-
-        /* Laser Scanning Overlay */
-        .scan-overlay {
-            position: absolute;
-            inset: 0;
-            background: rgba(9, 13, 22, 0.62);
-            backdrop-filter: blur(2px);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            z-index: 4;
-        }
-
-        .scan-line {
-            position: absolute;
-            left: 0;
-            right: 0;
-            height: 3px;
-            background: linear-gradient(90deg, transparent 0%, #06b6d4 25%, #a5b4fc 50%, #06b6d4 75%, transparent 100%);
-            box-shadow: 0 0 18px 3px rgba(6, 182, 212, 0.75);
-            animation: laserSweep 1.35s ease-in-out infinite alternate;
-        }
-
-        @keyframes laserSweep {
-            0% { top: 6%; }
-            100% { top: 92%; }
-        }
-
-        .scan-status {
-            padding: 7px 14px;
-            border-radius: 999px;
-            background: rgba(15, 23, 42, 0.88);
-            border: 1px solid rgba(6, 182, 212, 0.45);
-            color: #67e8f9;
-            font-size: 0.78rem;
-            font-weight: 600;
-            letter-spacing: 0.02em;
-            animation: pulseGlow 1.2s ease-in-out infinite;
-        }
-
-        @keyframes pulseGlow {
-            0%, 100% { opacity: 0.78; transform: scale(0.98); }
-            50% { opacity: 1; transform: scale(1.02); }
-        }
-
-        .preview-footer {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-        }
-
-        .file-meta {
-            min-width: 0;
-            flex: 1;
-        }
-
-        .file-name {
-            font-size: 0.84rem;
-            font-weight: 600;
-            color: var(--text-primary);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .file-dims {
-            font-size: 0.75rem;
-            color: var(--text-muted);
-        }
-
-        .btn-change {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 7px 12px;
-            border-radius: var(--radius-sm);
-            background: var(--glass-elevated);
-            border: 1px solid var(--border-glass);
-            color: var(--text-primary);
-            font-size: 0.78rem;
-            font-weight: 600;
-            cursor: pointer;
-            flex-shrink: 0;
-            transition: all 0.2s ease;
-        }
-
-        .btn-change:hover {
-            background: rgba(51, 65, 85, 0.8);
-            border-color: rgba(148, 163, 184, 0.3);
-        }
-
-        .btn-change:active {
-            transform: scale(0.95);
-        }
-
-        /* =========================================================================
-           INPUTS & POLISHED PASSWORD FIELD
-           ========================================================================= */
-        .textarea {
-            width: 100%;
-            min-height: 108px;
-            padding: 13px 15px;
-            border-radius: var(--radius-md);
-            border: 1px solid var(--border-glass);
-            background: var(--glass-input);
-            color: var(--text-primary);
-            font-family: inherit;
-            font-size: 0.94rem;
-            resize: vertical;
-            outline: none;
-            transition: border-color 0.22s ease, box-shadow 0.22s ease;
-        }
-
-        .textarea:focus {
-            border-color: var(--border-glow);
-            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
-        }
-
-        .textarea::placeholder,
-        .password-input::placeholder {
-            color: var(--text-muted);
-        }
-
-        .password-shell {
-            position: relative;
-            display: flex;
-            align-items: center;
-            border-radius: var(--radius-md);
-            border: 1px solid var(--border-glass);
-            background: var(--glass-input);
-            transition: border-color 0.22s ease, box-shadow 0.22s ease;
-        }
-
-        .password-shell:focus-within {
-            border-color: var(--border-glow);
-            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22);
-        }
-
-        .password-shell.error-glow {
-            border-color: var(--danger);
-            box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.28);
-        }
-
-        .pass-icon {
-            position: absolute;
-            left: 14px;
-            color: var(--text-muted);
-            display: inline-flex;
-            pointer-events: none;
-            transition: color 0.2s ease;
-        }
-
-        .password-shell:focus-within .pass-icon {
-            color: #a5b4fc;
-        }
-
-        .password-input {
-            width: 100%;
-            height: 48px;
-            padding: 0 48px 0 42px;
-            border: none;
-            background: transparent;
-            color: var(--text-primary);
-            font-family: inherit;
-            font-size: 0.95rem;
-            outline: none;
-        }
-
-        .eye-btn {
-            position: absolute;
-            right: 6px;
-            width: 36px;
-            height: 36px;
-            border: none;
-            background: transparent;
-            color: var(--text-secondary);
-            border-radius: 8px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: color 0.18s ease, background-color 0.18s ease;
-        }
-
-        .eye-btn:hover {
-            color: var(--text-primary);
-            background: rgba(255, 255, 255, 0.06);
-        }
-
-        /* Strength Pill */
-        .strength-pill {
-            font-size: 0.72rem;
-            font-weight: 700;
-            padding: 3px 10px;
-            border-radius: 999px;
-            letter-spacing: 0.02em;
-            transition: all 0.25s ease;
-        }
-
-        .strength-weak {
-            background: rgba(244, 63, 94, 0.16);
-            color: #fda4af;
-            border: 1px solid rgba(244, 63, 94, 0.35);
-        }
-
-        .strength-good {
-            background: rgba(245, 158, 11, 0.16);
-            color: #fcd34d;
-            border: 1px solid rgba(245, 158, 11, 0.35);
-        }
-
-        .strength-strong {
-            background: rgba(16, 185, 129, 0.16);
-            color: #6ee7b7;
-            border: 1px solid rgba(16, 185, 129, 0.35);
-        }
-
-        /* =========================================================================
-           BUTTONS WITH MICRO-INTERACTIONS & SHIMMER
-           ========================================================================= */
-        .btn {
-            position: relative;
-            overflow: hidden;
-            width: 100%;
-            min-height: 48px;
-            padding: 12px 18px;
-            border-radius: var(--radius-md);
-            border: none;
-            font-family: inherit;
-            font-size: 0.94rem;
-            font-weight: 600;
-            text-decoration: none;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 9px;
-            transition: transform 0.15s var(--spring), box-shadow 0.22s ease, backgrou
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>StegoVault — Secret Image Tool</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --card: #131c31;
+    --input: #0f172a;
+    --border: rgba(148, 163, 184, 0.18);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #6366f1;
+    --accent2: #8b5cf6;
+    --ok: #10b981;
+    --err: #f43f5e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(160deg, #090d16 0%, #111827 100%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 20px 14px 40px;
+  }
+  .app { width: 100%; max-width: 460px; }
+  .header { text-align: center; margin-bottom: 20px; }
+  .logo {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 24px; font-weight: 800; letter-spacing: -0.5px;
+    background: linear-gradient(90deg, #818cf8, #c084fc);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    background: var(--card); padding: 6px; border-radius: 14px;
+    border: 1px solid var(--border); margin-bottom: 18px;
+  }
+  .tab {
+    border: none; background: transparent; color: var(--muted);
+    padding: 11px; border-radius: 10px; font-weight: 600; font-size: 14px;
+    cursor: pointer; transition: 0.2s;
+  }
+  .tab.active {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 18px; padding: 18px; box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+  }
+  .panel { display: none; animation: fadeIn 0.25s ease; }
+  .panel.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  .shake { animation: shake 0.3s ease; }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .drop {
+    border: 2px dashed rgba(129, 140, 248, 0.4); border-radius: 14px;
+    padding: 20px 14px; text-align: center; cursor: pointer;
+    background: rgba(15, 23, 42, 0.55); transition: 0.2s; position: relative;
+  }
+  .drop:hover { border-color: var(--accent); background: rgba(99, 102, 241, 0.08); }
+  .drop img { max-width: 100%; max-height: 180px; border-radius: 10px; display: none; margin: 0 auto 8px; }
+  .drop .hint { font-size: 13px; color: var(--muted); }
+  .drop .hint strong { color: #a5b4fc; }
+  input[type="file"] { display: none; }
+  textarea, input[type="password"], input[type="text"] {
+    width: 100%; background: var(--input); color: var(--text);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 14px; font-size: 14px; outline: none; transition: 0.2s;
+  }
+  textarea { min-height: 92px; resize: vertical; font-family: inherit; }
+  textarea:focus, input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99,102,241,0.2); }
+  .pw-wrap { position: relative; }
+  .pw-wrap input { padding-right: 44px; }
+  .eye {
+    position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+    background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 4px;
+  }
+  .btn {
+    width: 100%; border: none; border-radius: 12px; padding: 13px;
+    font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 16px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; transition: transform 0.15s, opacity 0.2s;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn.sec { background: rgba(148,163,184,0.14); color: var(--text); font-weight: 600; margin-top: 10px; }
+  .btn.ok { background: linear-gradient(135deg, #059669, #10b981); }
+  .status {
+    margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+    font-size: 13px; display: none; line-height: 1.4;
+  }
+  .status.ok { display: block; background: rgba(16,185,129,0.14); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.3); }
+  .status.err { display: block; background: rgba(244,63,94,0.14); color: #fda4af; border: 1px solid rgba(244,63,94,0.3); }
+  .result-box {
+    display: none; margin-top: 16px; padding: 14px; border-radius: 14px;
+    background: rgba(15,23,42,0.85); border: 1px solid rgba(16,185,129,0.35);
+    animation: fadeIn 0.3s ease;
+  }
+  .result-box img { width: 100%; border-radius: 10px; margin-bottom: 10px; }
+  .msg-out {
+    background: var(--input); padding: 14px; border-radius: 10px;
+    font-size: 15px; white-space: pre-wrap; word-break: break-word;
+    border: 1px solid var(--border); color: #fff; margin-top: 8px;
+  }
+  .note { font-size: 11.5px; color: var(--muted); text-align: center; margin-top: 14px; line-height: 1.4; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="logo">🔐 StegoVault</div>
+    <div class="sub">Hide & unlock secret messages inside PNG images</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('encode')">Encode (Hide)</button>
+    <button class="tab" onclick="switchTab('decode')">Decode (Read)</button>
+  </div>
+
+  <div class="card">
+    <!-- ENCODE PANEL -->
+    <div id="encode" class="panel active">
+      <label style="margin-top:0">1. Select Cover Image</label>
+      <div class="drop" onclick="document.getElementById('encFile').click()">
+        <img id="encPrev" alt="Preview">
+        <div class="hint" id="encHint">Tap to choose a photo<br><strong>JPG, PNG, WebP</strong></div>
+      </div>
+      <input type="file" id="encFile" accept="image/*">
+
+      <label>2. Secret Message</label>
+      <textarea id="encMsg" placeholder="Type your secret message (Hindi, English, Emojis)..."></textarea>
+
+      <label>3. Set Password</label>
+      <div class="pw-wrap">
+        <input type="password" id="encPw" placeholder="Enter a password to lock message">
+        <button type="button" class="eye" onclick="togglePw('encPw', this)">👁️</button>
+      </div>
+
+      <button class="btn" onclick="encodeImage()">🔒 Hide Message & Generate PNG</button>
+      <div id="encStatus" class="status"></div>
+
+      <div id="encResult" class="result-box">
+        <img id="outImg" alt="Encoded PNG">
+        <button class="btn ok" onclick="downloadPNG()">⬇️ Download PNG</button>
+        <div class="note">Tip: Always send this PNG as a <b>Document / File</b> on WhatsApp so the hidden data is not lost.</div>
+      </div>
+    </div>
+
+    <!-- DECODE PANEL -->
+    <div id="decode" class="panel">
+      <label style="margin-top:0">1. Upload Secret PNG Image</label>
+      <div class="drop" onclick="document.getElementById('decFile').click()">
+        <img id="decPrev" alt="Preview">
+        <div class="hint" id="decHint">Tap to select the encoded <strong>PNG</strong> image</div>
+      </div>
+      <input type="file" id="decFile" accept="image/png,image/*">
+
+      <div id="decStatus" class="status"></div>
+
+      <div id="decPwSection" class="hidden">
+        <label>2. Enter Password to Unlock</label>
+        <div class="pw-wrap" id="decPwWrap">
+          <input type="password" id="decPw" placeholder="Enter secret password">
+          <button type="button" class="eye" onclick="togglePw('decPw', this)">👁️</button>
+        </div>
+        <button class="btn" onclick="unlockMessage()">🔓 Unlock Secret Message</button>
+      </div>
+
+      <div id="decResult" class="result-box">
+        <label style="margin-top:0; color:#6ee7b7;">Unlocked Message</label>
+        <div id="msgOut" class="msg-out"></div>
+        <button class="btn sec" onclick="copyMsg()">📋 Copy Message</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<canvas id="cvs" class="hidden"></canvas>
+
+<script>
+const MAGIC = [83, 84, 71, 86]; // "STGV"
+let encImgObj = null;
+let outBlobUrl = null;
+let outDataUrl = null;
+let scannedPayload = null;
+
+function switchTab(id) {
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', (i===0 && id==='encode') || (i===1 && id==='decode')));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === id));
+}
+
+function togglePw(id, btn) {
+  const el = document.getElementById(id);
+  el.type = el.type === 'password' ? 'text' : 'password';
+  btn.textContent = el.type === 'password' ? '👁️' : '🙈';
+}
+
+function setStatus(id, msg, type) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = 'status ' + type;
+}
+
+function xorCrypt(bytes, password) {
+  const key = new TextEncoder().encode(password);
+  const out = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) {
+    out[i] = bytes[i] ^ key[i % key.length] ^ ((i * 31) & 255);
+  }
+  return out;
+}
+
+function simpleHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return [(h >>> 24) & 255, (h >>> 16) & 255, (h >>> 8) & 255, h & 255];
+}
+
+// Handle Encode File
+document.getElementById('encFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      encImgObj = img;
+      const prev = document.getElementById('encPrev');
+      prev.src = ev.target.result;
+      prev.style.display = 'block';
+      document.getElementById('encHint').innerHTML = 'Image ready (' + img.width + '×' + img.height + ')';
+      document.getElementById('encResult').style.display = 'none';
+      document.getElementById('encStatus').className = 'status';
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+function encodeImage() {
+  const msg = document.getElementById('encMsg').value.trim();
+  const pw = document.getElementById('encPw').value;
+  if (!encImgObj) return setStatus('encStatus', 'Please select an image first.', 'err');
+  if (!msg) return setStatus('encStatus', 'Please enter a secret message.', 'err');
+  if (!pw) return setStatus('encStatus', 'Please set a password.', 'err');
+
+  const cvs = document.getElementById('cvs');
+  const ctx = cvs.getContext('2d', { willReadFrequently: true });
+  const maxDim = 1400;
+  let w = encImgObj.width, h = encImgObj.height;
+  if (w > maxDim || h > maxDim) {
+    const scale = maxDim / Math.max(w, h);
+    w = Math.round(w * scale);
+    h = Math.round(h * scale);
+  }
+  cvs.width = w; cvs.height = h;
+  ctx.drawImage(encImgObj, 0, 0, w, h);
+
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const data = imgData.data;
+
+  const msgBytes = new TextEncoder().encode(msg);
+  const encBytes = xorCrypt(msgBytes, pw);
+  const pwHash = simpleHash(pw);
+  const len = encBytes.length;
+
+  // Header: MAGIC(4) + pwHash(4) + len(4) + payload
+  const packet = new Uint8Array(12 + len);
+  packet.set(MAGIC, 0);
+  packet.set(pwHash, 4);
+  packet[8] = (len >>> 24) & 255;
+  packet[9] = (len >>> 16) & 255;
+  packet[10] = (len >>> 8) & 255;
+  packet[11] = len & 255;
+  packet.set(encBytes, 12);
+
+  const totalBits = packet.length * 8;
+  const maxBits = Math.floor(data.length / 4) * 3;
+  if (totalBits > maxBits) {
+    return setStatus('encStatus', 'Message is too large for this image. Choose a bigger image.', 'err');
+  }
+
+  let bitIdx = 0;
+  for (let i = 0; i < data.length && bitIdx < totalBits; i++) {
+    if ((i + 1) % 4 === 0) continue; // skip alpha
+    const byteIdx = bitIdx >> 3;
+    const bitVal = (packet[byteIdx] >> (7 - (bitIdx & 7))) & 1;
+    data[i] = (data[i] & 254) | bitVal;
+    bitIdx++;
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+  outDataUrl = cvs.toDataURL('image/png');
+  document.getElementById('outImg').src = outDataUrl;
+
+  cvs.toBlob(blob => {
+    if (outBlobUrl) URL.revokeObjectURL(outBlobUrl);
+    outBlobUrl = URL.createObjectURL(blob);
+    document.getElementById('encResult').style.display = 'block';
+    setStatus('encStatus', 'Success! Secret message hidden inside PNG.', 'ok');
+  }, 'image/png');
+}
+
+function downloadPNG() {
+  if (!outBlobUrl && !outDataUrl) return;
+  const a = document.createElement('a');
+  a.href = outBlobUrl || outDataUrl;
+  a.download = 'stegovault_' + Date.now() + '.png';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+// Handle Decode File
+document.getElementById('decFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  scannedPayload = null;
+  document.getElementById('decPwSection').classList.add('hidden');
+  document.getElementById('decResult').style.display = 'none';
+  document.getElementById('decPw').value = '';
+
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const prev = document.getElementById('decPrev');
+      prev.src = ev.target.result;
+      prev.style.display = 'block';
+      document.getElementById('decHint').textContent = 'Scanning image...';
+      scanImage(img);
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+function readBytes(data, byteCount) {
+  const out = new Uint8Array(byteCount);
+  const totalBits = byteCount * 8;
+  let bitIdx = 0;
+  for (let i = 0; i < data.length && bitIdx < totalBits; i++) {
+    if ((i + 1) % 4 === 0) continue;
+    const bitVal = data[i] & 1;
+    out[bitIdx >> 3] = (out[bitIdx >> 3] << 1) | bitVal;
+    bitIdx++;
+  }
+  return out;
+}
+
+function scanImage(img) {
+  const cvs = document.getElementById('cvs');
+  const ctx = cvs.getContext('2d', { willReadFrequently: true });
+  cvs.width = img.width; cvs.height = img.height;
+  ctx.drawImage(img, 0, 0);
+  const data = ctx.getImageData(0, 0, img.width, img.height).data;
+
+  const header = readBytes(data, 12);
+  if (header[0] !== MAGIC[0] || header[1] !== MAGIC[1] || header[2] !== MAGIC[2] || header[3] !== MAGIC[3]) {
+    document.getElementById('decHint').textContent = 'No secret data detected.';
+    return setStatus('decStatus', 'No hidden StegoVault message found in this image.', 'err');
+  }
+
+  const len = ((header[8] << 24) | (header[9] << 16) | (header[10] << 8) | header[11]) >>> 0;
+  if (len === 0 || len > 500000) {
+    return setStatus('decStatus', 'Corrupted data or image was compressed.', 'err');
+  }
+
+  const full = readBytes(data, 12 + len);
+  scannedPayload = {
+    pwHash: Array.from(full.slice(4, 8)),
+    encBytes: full.slice(12)
+  };
+  document.getElementById('decHint').textContent = 'Encrypted message found!';
+  setStatus('decStatus', 'Hidden message detected! Enter password below to unlock.', 'ok');
+  document.getElementById('decPwSection').classList.remove('hidden');
+}
+
+function unlockMessage() {
+  if (!scannedPayload) return;
+  const pw = document.getElementById('decPw').value;
+  if (!pw) return setStatus('decStatus', 'Please enter the password.', 'err');
+
+  const h = simpleHash(pw);
+  const ok = h.every((v, i) => v === scannedPayload.pwHash[i]);
+  if (!ok) {
+    const wrap = document.getElementById('decPwWrap');
+    wrap.classList.remove('shake');
+    void wrap.offsetWidth;
+    wrap.classList.add('shake');
+    return setStatus('decStatus', 'Wrong password! Please try again.', 'err');
+  }
+
+  const decBytes = xorCrypt(scannedPayload.encBytes, pw);
+  const text = new TextDecoder().decode(decBytes);
+  document.getElementById('msgOut').textContent = text;
+  document.getElementById('decResult').style.display = 'block';
+  setStatus('decStatus', 'Message unlocked successfully!', 'ok');
+}
+
+function copyMsg() {
+  const txt = document.getElementById('msgOut').textContent;
+  navigator.clipboard.writeText(txt).then(() => {
+    setStatus('decStatus', 'Copied to clipboard!', 'ok');
+  });
+}
+</script>
+</body>
+</html>
